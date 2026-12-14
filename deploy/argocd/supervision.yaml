@@ -8,23 +8,35 @@ spec:
   source:
     repoURL: https://prometheus-community.github.io/helm-charts
     chart: kube-prometheus-stack
-    targetRevision: 92.14.1
+    targetRevision: 92.3.1
     helm:
       values: |
-        # Prometheus doit prendre en compte nos PodMonitor et PrometheusRule,
-        # qui n'ont pas le label "release" du chart.
+        # Version allégée pour un portable : seuls l'operator, Prometheus et
+        # Grafana sont installés.
+        defaultRules: { create: false }
+        alertmanager: { enabled: false }
+        nodeExporter: { enabled: false }
+        kubeStateMetrics: { enabled: false }
+        # Pas de supervision des composants internes du cluster.
+        kubeApiServer: { enabled: false }
+        kubelet: { enabled: false }
+        kubeControllerManager: { enabled: false }
+        coreDns: { enabled: false }
+        kubeEtcd: { enabled: false }
+        kubeScheduler: { enabled: false }
+        kubeProxy: { enabled: false }
+        grafana:
+          fullnameOverride: grafana
+          adminPassword: admin
+          # Le sidecar charge les dashboards fournis en ConfigMap
+          # (label grafana_dashboard: "1"), dans tous les namespaces.
+          sidecar: { dashboards: { enabled: true, label: grafana_dashboard, labelValue: "1", searchNamespace: ALL } }
         prometheus:
           prometheusSpec:
-            podMonitorSelectorNilUsesHelmValues: false
+            # Lire les ServiceMonitor et PrometheusRule de tous les namespaces,
+            # pas seulement ceux qui portent le label "release" du chart.
             serviceMonitorSelectorNilUsesHelmValues: false
             ruleSelectorNilUsesHelmValues: false
-        # Le sidecar de Grafana charge les dashboards fournis en ConfigMap.
-        grafana:
-          sidecar:
-            dashboards:
-              enabled: true
-              label: grafana_dashboard
-              searchNamespace: ALL
   destination:
     server: https://kubernetes.default.svc
     namespace: supervision
@@ -33,5 +45,6 @@ spec:
       prune: true
       selfHeal: true
     syncOptions:
+      # Les CRD de Prometheus sont trop grandes pour l'application classique.
       - CreateNamespace=true
       - ServerSideApply=true
