@@ -1,6 +1,6 @@
-# SLO de l'API : l'alerte se déclenche quand le taux d'erreurs 5xx dépasse le
-# budget d'erreur. Le vérificateur injecte 100 % d'erreurs ; l'alerte doit
-# alors passer "firing" en moins de quatre minutes.
+# SLO de l'API de dev : 99 % des requêtes réussissent (pas de 5xx), soit un
+# budget d'erreur de 1 %. L'alerte se déclenche quand le budget brûle 14,4 fois
+# trop vite : à ce rythme, le budget de 30 jours part en 2 jours.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -10,12 +10,19 @@ spec:
   groups:
     - name: slo-api
       rules:
-        - alert: BudgetErreurApi
+        # Recording rule : part des réponses 5xx de dev sur 2 minutes,
+        # calculée en continu par Prometheus.
+        - record: api:taux_erreur:2m
           expr: |
-            sum(rate(http_requests_total{status=~"5.."}[1m]))
-              / sum(rate(http_requests_total[1m])) > 0.1
-          for: 30s
+            sum(rate(http_requests_total{namespace="dev", status=~"5.."}[2m]))
+              /
+            sum(rate(http_requests_total{namespace="dev"}[2m]))
+        # 14,4 fois le budget de 1 % = 14,4 % d'erreurs, tenus pendant 1 minute
+        # (pending, puis firing).
+        - alert: BudgetErreurApi
+          expr: api:taux_erreur:2m > 14.4 * (1 - 0.99)
+          for: 1m
           labels:
             severity: page
           annotations:
-            summary: "Budget d'erreur de l'API dépassé (trop de réponses 5xx)"
+            summary: "L'API de dev brûle son budget d'erreur 14,4 fois trop vite"
