@@ -18,6 +18,9 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      # Les PrometheusRule et ValidatingPolicy n'existent qu'une fois les CRD
+      # installées : ArgoCD ne bloque pas la synchronisation, il réessaie.
+      - SkipDryRunOnMissingResource=true
     # Les PodMonitor/PrometheusRule dépendent des CRD du chart de supervision :
     # on réessaie tant que l'opérateur n'a pas installé ses CRD.
     retry:
