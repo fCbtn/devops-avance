@@ -1,5 +1,6 @@
-# Image de base à jour : corrige les vulnérabilités que le scan Trivy bloque.
-FROM python:3.13-slim
+# Image de base maintenue (Debian à jour) : le scan Trivy ne trouve plus de
+# vulnérabilité HIGH ou CRITICAL corrigeable. Version demandée par le TP6.
+FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
