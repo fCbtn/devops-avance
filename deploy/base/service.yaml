@@ -8,5 +8,7 @@ spec:
   selector:
     app: api
   ports:
-    - port: 80
+    # Port nommé : le ServiceMonitor le désigne par son nom.
+    - name: http
+      port: 80
       targetPort: http

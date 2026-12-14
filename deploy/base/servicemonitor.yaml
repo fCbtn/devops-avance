@@ -1,0 +1,14 @@
+# Prometheus collecte /metrics sur le Service de l'API, toutes les 10 s.
+# Placé dans la base : il part en dev et en prod avec l'application.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: api
+spec:
+  selector:
+    matchLabels:
+      app: api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 10s
