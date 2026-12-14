@@ -1,11 +1,13 @@
 name: pipeline
 
-# Se déclenche uniquement sur un push sur main qui modifie app/.
+# Se déclenche sur un push sur main qui modifie app/ ou le workflow lui-même
+# (une modification du scan doit relancer le pipeline).
 on:
   push:
     branches: [main]
     paths:
       - "app/**"
+      - ".github/workflows/**"
 
 permissions:
   contents: write # pour pousser le commit du nouveau tag
@@ -38,11 +40,14 @@ jobs:
           load: true
           tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
 
-      - name: Installe Trivy
-        run: curl -sSL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin
-
-      - name: Scan Trivy bloquant (échoue sur une vulnérabilité CRITICAL corrigeable)
-        run: trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+      # Placé avant le push : une image vulnérable n'atteint jamais la registry.
+      - name: Scan Trivy bloquant
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          severity: HIGH,CRITICAL # ne bloquer que sur ce qui est grave
+          ignore-unfixed: true # ... et que l'on peut corriger
+          exit-code: "1" # faire échouer l'étape, donc le pipeline
 
       - name: Pousse l'image (uniquement si le scan passe)
         run: docker push ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
