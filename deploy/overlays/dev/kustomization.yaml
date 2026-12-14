@@ -10,4 +10,4 @@ resources:
 images:
 - name: api
   newName: ghcr.io/fcbtn/devops-avance
-  newTag: 8f81e911
+  newTag: 9bd28a82
