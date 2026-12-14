@@ -1,31 +1,25 @@
-# Politique d'admission native (sans contrôleur tiers) : tout conteneur créé
-# dans dev ou prod doit déclarer resources.limits, sinon le pod est refusé.
-apiVersion: admissionregistration.k8s.io/v1
-kind: ValidatingAdmissionPolicy
+# Politique d'admission Kyverno : dans dev et prod, tout pod dont un conteneur
+# ne déclare pas de limite de mémoire est refusé à sa création. Le garde-fou ne
+# repose sur la vigilance de personne : c'est le cluster qui dit non.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
-  name: exiger-limites
+  name: exiger-limite-memoire
 spec:
-  failurePolicy: Fail
+  validationActions: [Deny] # refuser (Audit : seulement signaler)
   matchConstraints:
     resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
         resources: ["pods"]
-  validations:
-    - expression: "object.spec.containers.all(c, has(c.resources) && has(c.resources.limits))"
-      message: "politique d'admission : chaque conteneur doit declarer resources.limits"
----
-apiVersion: admissionregistration.k8s.io/v1
-kind: ValidatingAdmissionPolicyBinding
-metadata:
-  name: exiger-limites
-spec:
-  policyName: exiger-limites
-  validationActions: [Deny]
-  matchResources:
     namespaceSelector:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: In
           values: ["dev", "prod"]
+  validations:
+    - expression: >-
+        object.spec.containers.all(c,
+          has(c.resources) && has(c.resources.limits) && 'memory' in c.resources.limits)
+      message: "Chaque conteneur doit déclarer une limite de mémoire (resources.limits.memory)."
