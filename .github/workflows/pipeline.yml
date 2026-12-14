@@ -33,6 +33,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Le cluster kind tourne sur un Mac Apple Silicon (arm64), le runner en amd64 :
+      # l'image publiée doit exister pour les deux architectures.
+      - name: Prépare la construction multi-architecture (QEMU, Buildx)
+        uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
       - name: Construit l'image (chargée en local pour le scan)
         uses: docker/build-push-action@v6
         with:
@@ -49,8 +56,14 @@ jobs:
           ignore-unfixed: true # ... et que l'on peut corriger
           exit-code: "1" # faire échouer l'étape, donc le pipeline
 
-      - name: Pousse l'image (uniquement si le scan passe)
-        run: docker push ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+      - name: Pousse l'image amd64 et arm64 (uniquement si le scan passe)
+        uses: docker/build-push-action@v6
+        with:
+          context: app
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false # pas d'attestation dans l'index : le nœud kind ne sait pas la lire
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
 
       - name: Installe kustomize
         run: |
