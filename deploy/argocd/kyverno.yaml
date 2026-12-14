@@ -1,0 +1,34 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kyverno
+  namespace: argocd
+  annotations:
+    # Sans comparaison côté serveur, l'application reste OutOfSync sans raison
+    # visible (champs remplis par défaut par le cluster).
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+spec:
+  project: default
+  source:
+    repoURL: https://kyverno.github.io/kyverno/
+    chart: kyverno
+    targetRevision: 3.9.1
+    helm:
+      values: |
+        # Seul l'admission controller sert ici : il valide les pods à leur
+        # création. Les autres contrôleurs sont coupés pour économiser la
+        # mémoire du cluster.
+        backgroundController: { enabled: false }
+        cleanupController: { enabled: false }
+        reportsController: { enabled: false }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # Les CRD de Kyverno sont trop grandes pour l'application classique.
+      - CreateNamespace=true
+      - ServerSideApply=true
